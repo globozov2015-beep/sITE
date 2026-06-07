@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reaction Test Simulator</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Segoe+UI:wght@400;700&display=swap');
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --accent: #7c3aed;
+      --accent-hover: #6d28d9;
+      --card-bg: #111827;
+      --surface: #1f2937;
+      --surface2: #374151;
+      --border: #374151;
+      --text: #f9fafb;
+      --subtext: #9ca3af;
+      --danger: #ef4444;
+      --info: #3b82f6;
+      --success: #22c55e;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #0a0f1a;
+      color: var(--text);
+    }
+
+    /* ── Animated background ── */
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ── Stage wrapper ── */
+    #app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 48px 44px;
+      width: min(480px, 92vw);
+      box-shadow:
+        0 0 0 1px rgba(124,58,237,0.12),
+        0 8px 32px rgba(0,0,0,0.6),
+        0 0 80px rgba(124,58,237,0.08);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(124,58,237,0.06) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .card.fade-out {
+      opacity: 0;
+      transform: translateY(-20px) scale(0.97);
+    }
+
+    .card.fade-in {
+      animation: cardIn 0.55s cubic-bezier(0.22,1,0.36,1) forwards;
+    }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(24px) scale(0.96); }
+      to   { opacity: 1; transform: translateY(0)   scale(1); }
+    }
+
+    /* ── Stage badge ── */
+    .stage-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(124,58,237,0.15);
+      border: 1px solid rgba(124,58,237,0.35);
+      color: #a78bfa;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 24px;
+    }
+
+    .stage-badge .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #a78bfa;
+      animation: pulse-dot 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* ── Typography ── */
+    .card-title {
+      font-size: clamp(22px, 4vw, 28px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      margin-bottom: 8px;
+      background: linear-gradient(135deg, #f9fafb 30%, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .card-sub {
+      font-size: 14px;
+      color: var(--subtext);
+      margin-bottom: 32px;
+      line-height: 1.6;
+    }
+
+    /* ── Form elements ── */
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--subtext);
+      margin-bottom: 8px;
+    }
+
+    input, select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 16px;
+      font-size: 15px;
+      color: var(--text);
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    input::placeholder { color: #4b5563; }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+      background: #1a2234;
+      box-shadow: 0 0 0 3px rgba(124,58,237,0.18);
+    }
+
+    .select-wrap {
+      position: relative;
+    }
+
+    .select-wrap::after {
+      content: '▾';
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--subtext);
+      pointer-events: none;
+      font-size: 16px;
+    }
+
+    select option {
+      background: #1f2937;
+      color: var(--text);
+    }
+
+    /* ── Buttons ── */
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      letter-spacing: 0.02em;
+      background: linear-gradient(135deg, var(--accent), #6d28d9);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(124,58,237,0.35);
+      transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
+      position: relative;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .btn-primary::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(rgba(255,255,255,0.12), transparent);
+      border-radius: inherit;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(124,58,237,0.5);
+      filter: brightness(1.08);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    /* ── Stage 2 ── */
+    #stage2 { display: none; }
+
+    .question-header {
+      font-size: clamp(28px, 6vw, 40px);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      text-align: center;
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, #fff 40%, #f97316);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .question-sub {
+      text-align: center;
+      color: var(--subtext);
+      font-size: 13px;
+      margin-bottom: 40px;
+    }
+
+    .timer-bar-wrap {
+      background: var(--surface);
+      border-radius: 999px;
+      height: 6px;
+      margin-bottom: 8px;
+      overflow: hidden;
+    }
+
+    .timer-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #ef4444, #f97316);
+      border-radius: 999px;
+      width: 100%;
+      transition: width 1s linear;
+    }
+
+    .timer-label {
+      text-align: right;
+      font-size: 12px;
+      color: var(--subtext);
+      margin-bottom: 36px;
+    }
+
+    .choices {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+    }
+
+    .btn-yes {
+      padding: 16px 40px;
+      border: none;
+      border-radius: 14px;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(239,68,68,0.4);
+      transition: transform 0.15s, box-shadow 0.15s;
+      letter-spacing: 0.02em;
+    }
+
+    .btn-yes:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(239,68,68,0.55);
+    }
+
+    .btn-no {
+      padding: 16px 40px;
+      border: none;
+      border-radius: 14px;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(59,130,246,0.4);
+      transition: background 0.4s, box-shadow 0.4s, transform 0.15s;
+      letter-spacing: 0.02em;
+    }
+
+    .btn-no.escaped {
+      position: fixed;
+      transition: none;
+      z-index: 500;
+    }
+
+    .btn-no.catchable {
+      position: static;
+      background: linear-gradient(135deg, #22c55e, #15803d) !important;
+      box-shadow: 0 4px 20px rgba(34,197,94,0.5) !important;
+      animation: glow-green 1.2s ease-in-out infinite alternate;
+    }
+
+    @keyframes glow-green {
+      from { box-shadow: 0 4px 20px rgba(34,197,94,0.4); }
+      to   { box-shadow: 0 4px 40px rgba(34,197,94,0.85), 0 0 0 4px rgba(34,197,94,0.2); }
+    }
+
+    /* ── BSOD ── */
+    #bsod {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #0078d7;
+      font-family: 'Segoe UI', 'Inter', system-ui, sans-serif;
+      color: #fff;
+      overflow: hidden;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #bsod.visible {
+      display: flex;
+      animation: bsodIn 0.12s steps(1) forwards;
+    }
+
+    @keyframes bsodIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    .bsod-inner {
+      max-width: 680px;
+      width: 90%;
+      padding: 20px;
+    }
+
+    .bsod-emoji {
+      font-size: clamp(60px, 12vw, 96px);
+      font-weight: 300;
+      line-height: 1;
+      margin-bottom: 28px;
+      display: block;
+    }
+
+    .bsod-heading {
+      font-size: clamp(28px, 5vw, 42px);
+      font-weight: 300;
+      line-height: 1.25;
+      margin-bottom: 32px;
+    }
+
+    .bsod-body {
+      font-size: clamp(13px, 2vw, 16px);
+      line-height: 1.7;
+      font-weight: 400;
+      margin-bottom: 32px;
+    }
+
+    .bsod-progress-wrap {
+      margin-bottom: 28px;
+    }
+
+    .bsod-progress-label {
+      font-size: clamp(13px, 2vw, 16px);
+      margin-bottom: 12px;
+    }
+
+    .bsod-progress-bar-bg {
+      background: rgba(255,255,255,0.2);
+      border-radius: 4px;
+      height: 8px;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .bsod-progress-bar {
+      height: 100%;
+      background: #fff;
+      border-radius: 4px;
+      width: 0%;
+      transition: width 0.3s linear;
+    }
+
+    .bsod-bottom {
+      display: flex;
+      gap: 32px;
+      align-items: flex-start;
+      margin-top: 32px;
+    }
+
+    .bsod-qr {
+      flex-shrink: 0;
+      width: clamp(80px, 14vw, 110px);
+      height: clamp(80px, 14vw, 110px);
+      background: #fff;
+      border-radius: 4px;
+      display: grid;
+      padding: 8px;
+      gap: 2px;
+    }
+
+    /* Fake QR rendered via canvas */
+    #qr-canvas {
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    .bsod-stopcode {
+      font-size: clamp(11px, 1.8vw, 14px);
+      line-height: 1.8;
+      color: rgba(255,255,255,0.92);
+    }
+
+    .bsod-stopcode strong {
+      display: block;
+      font-size: clamp(12px, 2vw, 15px);
+      font-weight: 700;
+      margin-top: 8px;
+    }
+
+    /* ── Stage 4 – Final verdict ── */
+    #verdict {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: #000;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+    }
+
+    #verdict.visible {
+      display: flex;
+      animation: verdictIn 1.2s ease forwards;
+    }
+
+    @keyframes verdictIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    .verdict-text {
+      font-size: clamp(36px, 9vw, 96px);
+      font-weight: 900;
+      color: #ef4444;
+      text-align: center;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      text-shadow:
+        0 0 30px rgba(239,68,68,0.7),
+        0 0 80px rgba(239,68,68,0.4),
+        0 0 140px rgba(239,68,68,0.2);
+      animation: pulsate 1.6s ease-in-out infinite;
+      padding: 0 24px;
+    }
+
+    @keyframes pulsate {
+      0%, 100% {
+        transform: scale(1);
+        text-shadow: 0 0 30px rgba(239,68,68,0.7), 0 0 80px rgba(239,68,68,0.4);
+      }
+      50% {
+        transform: scale(1.04);
+        text-shadow: 0 0 60px rgba(239,68,68,1), 0 0 120px rgba(239,68,68,0.65), 0 0 200px rgba(239,68,68,0.3);
+      }
+    }
+
+    /* ── Input error shake ── */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%       { transform: translateX(-8px); }
+      40%       { transform: translateX(8px); }
+      60%       { transform: translateX(-5px); }
+      80%       { transform: translateX(5px); }
+    }
+
+    .shake { animation: shake 0.4s ease; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0a0f1a; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+
+    /* ── Responsive tweaks ── */
+    @media (max-width: 400px) {
+      .card { padding: 32px 22px; }
+      .choices { flex-direction: column; align-items: center; }
+      .btn-yes, .btn-no { width: 100%; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Animated particle background -->
+<canvas id="bg-canvas"></canvas>
+
+<div id="app">
+
+  <!-- ══════════════════════════════════════
+       STAGE 1 — Registration Form
+  ══════════════════════════════════════ -->
+  <div id="stage1" class="card fade-in">
+    <div class="stage-badge"><span class="dot"></span>Stage 1 of 4</div>
+    <h1 class="card-title">Ну тип<br/>сайтик</h1>
+    <p class="card-sub">Пожалуйста, заполните анкету.</p>
+
+    <form id="reg-form" novalidate>
+      <div class="form-group">
+        <label for="inp-name">Полное имя</label>
+        <input id="inp-name" type="text" placeholder="Введите имя" autocomplete="off" />
+      </div>
+      <div class="form-group">
+        <label for="inp-age">Возраст</label>
+        <input id="inp-age" type="number" placeholder="Ваш возраст" min="1" max="120" autocomplete="off" />
+      </div>
+      <div class="form-group">
+        <label for="inp-occ">Род деятельности</label>
+        <div class="select-wrap">
+          <select id="inp-occ">
+            <option value="" disabled selected>Выберите род деятельности...</option>
+            <option value="Python Dev">Разработчик</option>
+            <option value="Gamer">Бариста</option>
+            <option value="Student">Студент</option>
+            <option value="Student">Староста</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="btn-primary">Далее →</button>
+    </form>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       STAGE 2 — Reaction Test
+  ══════════════════════════════════════ -->
+  <div id="stage2" class="card" style="display:none;">
+    <div class="stage-badge"><span class="dot"></span>Stage 2 of 4</div>
+    <h2 class="question-header">Ты балбес?</h2>
+    <p class="question-sub" id="stage2-sub">Кнопка "Нет" куда-то пропала на <strong>минуту</strong>. Просто признай это</p>
+
+    <div class="timer-bar-wrap">
+      <div class="timer-bar" id="timer-bar"></div>
+    </div>
+    <div class="timer-label"><span id="timer-display">60</span> осталось</div>
+
+    <div class="choices" id="choices-wrap">
+      <button class="btn-yes" id="btn-yes">ЯСНО ДЕЛО</button>
+      <button class="btn-no" id="btn-no">Нет</button>
+    </div>
+  </div>
+
+</div><!-- /#app -->
+
+<!-- ══════════════════════════════════════
+     STAGE 3 — BSOD
+══════════════════════════════════════ -->
+<div id="bsod">
+  <div class="bsod-inner">
+    <span class="bsod-emoji">:(</span>
+    <h1 class="bsod-heading">На вашем ПК возникла проблема,<br/>и его необходимо перезапустить.</h1>
+    <p class="bsod-body">
+      Мы собираем сведения об ошибке, а затем выполним перезапуск.<br/>
+      Идёт сбор диагностических данных — подождите немного.<br/><br/>
+      Обратитесь к системному администратору или проверьте наличие<br/>
+      обновлений. Если ошибка повторяется — обратитесь к специалисту.
+    </p>
+
+    <div class="bsod-progress-wrap">
+      <div class="bsod-progress-label">Завершено <span id="bsod-pct">0</span>%</div>
+      <div class="bsod-progress-bar-bg">
+        <div class="bsod-progress-bar" id="bsod-bar"></div>
+      </div>
+    </div>
+
+    <div class="bsod-bottom">
+      <div class="bsod-qr">
+        <canvas id="qr-canvas"></canvas>
+      </div>
+      <div class="bsod-stopcode">
+        Для получения дополнительных сведений посетите сайт:<br/>
+        <em>https://www.windows.com/stopcode</em>
+        <strong>Код остановки: CRITICAL_BALBES_DETECTED</strong>
+        Что не получилось: &nbsp;<em>balbes_kernel_module.sys</em><br/>
+        Если вы обращаетесь в службу поддержки, сообщите им следующую информацию:<br/>
+        0x000000FE (0x0000BABE, 0x00000001, 0xDEADC0DE, 0xFFFF0000)
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     STAGE 4 — Final Verdict
+══════════════════════════════════════ -->
+<div id="verdict">
+  <div class="verdict-text">ВСЕ ЖЕ БАЛБЕС!</div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   PARTICLE BACKGROUND
+═══════════════════════════════════════════════ */
+(function () {
+  const canvas = document.getElementById('bg-canvas');
+  const ctx = canvas.getContext('2d');
+  let W, H, particles;
+
+  function resize() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  function createParticles(n) {
+    particles = [];
+    for (let i = 0; i < n; i++) {
+      particles.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.5 + 0.3,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: (Math.random() - 0.5) * 0.25,
+        a: Math.random() * 0.5 + 0.08,
+      });
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    for (const p of particles) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(124,58,237,${p.a})`;
+      ctx.fill();
+
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.x < 0)  p.x = W;
+      if (p.x > W)  p.x = 0;
+      if (p.y < 0)  p.y = H;
+      if (p.y > H)  p.y = 0;
+    }
+    requestAnimationFrame(draw);
+  }
+
+  resize();
+  createParticles(120);
+  draw();
+  window.addEventListener('resize', () => { resize(); createParticles(120); });
+})();
+
+
+/* ═══════════════════════════════════════════════
+   QR CODE (fake pixel art)
+═══════════════════════════════════════════════ */
+function drawFakeQR() {
+  const canvas = document.getElementById('qr-canvas');
+  const size = 21;
+  canvas.width  = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // Seeded pseudo-random for consistent look
+  let seed = 0xBABE1337;
+  function rand() {
+    seed ^= seed << 13;
+    seed ^= seed >> 17;
+    seed ^= seed << 5;
+    return (seed >>> 0) / 0xFFFFFFFF;
+  }
+
+  // Finder pattern positions (top-left, top-right, bottom-left)
+  const finder = [
+    [0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],
+    [0,1],[6,1],[0,2],[2,2],[3,2],[4,2],[6,2],
+    [0,3],[2,3],[4,3],[6,3],[0,4],[2,4],[3,4],[4,4],[6,4],
+    [0,5],[6,5],[0,6],[1,6],[2,6],[3,6],[4,6],[5,6],[6,6]
+  ];
+
+  function drawFinder(ox, oy) {
+    for (const [fx, fy] of finder) {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(ox + fx, oy + fy, 1, 1);
+    }
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(ox+1,oy+1,5,5);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(ox+2,oy+2,3,3);
+  }
+
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, size, size);
+
+  // Random data modules
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const inFinder =
+        (x < 8 && y < 8) ||
+        (x >= size - 7 && y < 8) ||
+        (x < 8 && y >= size - 7);
+      if (!inFinder && rand() > 0.52) {
+        ctx.fillStyle = '#000';
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+
+  // Draw finders
+  drawFinder(0, 0);
+  drawFinder(size - 7, 0);
+  drawFinder(0, size - 7);
+}
+
+
+/* ═══════════════════════════════════════════════
+   STAGE 1 — FORM VALIDATION & TRANSITION
+═══════════════════════════════════════════════ */
+const form     = document.getElementById('reg-form');
+const s1       = document.getElementById('stage1');
+const s2       = document.getElementById('stage2');
+
+form.addEventListener('submit', function (e) {
+  e.preventDefault();
+
+  const name = document.getElementById('inp-name');
+  const age  = document.getElementById('inp-age');
+  const occ  = document.getElementById('inp-occ');
+  let valid  = true;
+
+  function shake(el) {
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+    el.style.borderColor = '#ef4444';
+    el.style.boxShadow   = '0 0 0 3px rgba(239,68,68,0.2)';
+    setTimeout(() => {
+      el.style.borderColor = '';
+      el.style.boxShadow   = '';
+    }, 1200);
+  }
+
+  if (!name.value.trim()) { shake(name); valid = false; }
+  if (!age.value || age.value < 1 || age.value > 120) { shake(age); valid = false; }
+  if (!occ.value) { shake(occ); valid = false; }
+
+  if (!valid) return;
+
+  // Smooth transition to Stage 2
+  s1.classList.add('fade-out');
+  setTimeout(() => {
+    s1.style.display = 'none';
+    s2.style.display = 'block';
+    s2.classList.add('fade-in');
+    initStage2();
+  }, 500);
+});
+
+
+/* ═══════════════════════════════════════════════
+   STAGE 2 — REACTION TEST
+═══════════════════════════════════════════════ */
+function initStage2() {
+  const btnYes     = document.getElementById('btn-yes');
+  const btnNo      = document.getElementById('btn-no');
+  const timerBar   = document.getElementById('timer-bar');
+  const timerDisp  = document.getElementById('timer-display');
+
+  let escaped      = true;
+  let moveInterval = null;
+  let timerSecs    = 60;
+  let timerTick    = null;
+  const DURATION   = 60;
+
+  // Set btn-no to escaped mode
+  btnNo.classList.add('escaped');
+
+  function getRandomPos() {
+    const bw = btnNo.offsetWidth  || 120;
+    const bh = btnNo.offsetHeight || 52;
+    const margin = 16;
+    const x = Math.random() * (window.innerWidth  - bw - margin * 2) + margin;
+    const y = Math.random() * (window.innerHeight - bh - margin * 2) + margin;
+    return { x, y };
+  }
+
+  function teleportNo() {
+    const minX = 150;
+    const minY = 150;
+    const maxX = window.innerWidth - btnNo.offsetWidth - 150;
+    const maxY = window.innerHeight - btnNo.offsetHeight - 150;
+
+    const x = Math.random() * (maxX - minX) + minX;
+    const y = Math.random() * (maxY - minY) + minY;
+
+    btnNo.style.position = 'fixed';
+    btnNo.style.left = x + 'px';
+    btnNo.style.top = y + 'px';
+}
+
+  // Initial position
+  teleportNo();
+
+  // Hover escape
+  btnNo.addEventListener('mouseover', function () {
+    if (escaped) teleportNo();
+  });
+
+  // Periodic random movement for extra challenge
+  moveInterval = setInterval(() => {
+    if (escaped) teleportNo();
+  }, 800);
+
+  // Timer countdown
+  timerTick = setInterval(() => {
+    timerSecs--;
+    timerDisp.textContent = timerSecs;
+    const pct = (timerSecs / DURATION) * 100;
+    timerBar.style.width = pct + '%';
+
+    if (timerSecs <= 0) {
+      clearInterval(timerTick);
+      clearInterval(moveInterval);
+      escaped = false;
+
+      // Deactivate escape
+      btnNo.classList.remove('escaped');
+      btnNo.classList.add('catchable');
+      btnNo.style.left = '';
+      btnNo.style.top  = '';
+      btnNo.style.position = '';
+
+      document.getElementById('stage2-sub').innerHTML =
+        '⏱ Время вышло! Кнопка "Нет"(к сожалению) теперь доступна. Но зачем себя обманывать?';
+      timerDisp.textContent = '0';
+      timerBar.style.width  = '0%';
+    }
+  }, 1000);
+
+  // Yes button → BSOD immediately
+  btnYes.addEventListener('click', function () {
+    clearInterval(timerTick);
+    clearInterval(moveInterval);
+    triggerBSOD();
+  });
+
+  // No button → only clickable after 60s (catchable class)
+  btnNo.addEventListener('click', function () {
+    if (!escaped) {
+      triggerBSOD();
+    }
+  });
+}
+
+
+/* ═══════════════════════════════════════════════
+   STAGE 3 — BSOD
+═══════════════════════════════════════════════ */
+function triggerBSOD() {
+  const bsod    = document.getElementById('bsod');
+  const pctEl   = document.getElementById('bsod-pct');
+  const barEl   = document.getElementById('bsod-bar');
+
+  bsod.classList.add('visible');
+  drawFakeQR();
+
+  let current = 0;
+
+  function randomDelay() {
+    // Weighted: sometimes slow, sometimes fast — realistic loading feel
+    const r = Math.random();
+    if (r < 0.3)  return Math.random() * 600  + 200;  // slow
+    if (r < 0.7)  return Math.random() * 250  + 80;   // medium
+    return Math.random() * 100 + 30;                   // fast burst
+  }
+
+  function randomStep() {
+    const r = Math.random();
+    if (r < 0.2)  return 1;
+    if (r < 0.55) return Math.floor(Math.random() * 3) + 1;
+    return Math.floor(Math.random() * 5) + 2;
+  }
+
+  function tick() {
+    if (current >= 100) {
+      pctEl.textContent = 100;
+      barEl.style.width = '100%';
+      // Fade out BSOD → Stage 4
+      setTimeout(() => {
+        bsod.style.transition = 'opacity 1.4s ease';
+        bsod.style.opacity    = '0';
+        setTimeout(() => {
+          bsod.style.display = 'none';
+          triggerVerdict();
+        }, 1400);
+      }, 800);
+      return;
+    }
+
+    const step = randomStep();
+    current = Math.min(100, current + step);
+    pctEl.textContent  = current;
+    barEl.style.width  = current + '%';
+
+    setTimeout(tick, randomDelay());
+  }
+
+  // Start after a tiny pause for dramatic effect
+  setTimeout(tick, 600);
+}
+
+
+/* ═══════════════════════════════════════════════
+   STAGE 4 — FINAL VERDICT
+═══════════════════════════════════════════════ */
+function triggerVerdict() {
+  const verdict = document.getElementById('verdict');
+  verdict.classList.add('visible');
+}
+</script>
+</body>
+</html>
